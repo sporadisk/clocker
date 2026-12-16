@@ -40,24 +40,19 @@ func (c *Calculator) Process(entries []logentry.Entry) error {
 		CatParseMode: c.CategoryParseMode,
 	}
 
-	summaryResult, summaryEvents := summary.Sum()
-
-	err := c.SummaryOutput.OutputSummary(summaryResult)
-	if err != nil {
-		return fmt.Errorf("SummaryOutput.Output: %w", err)
-	}
-
 	today := time.Now().Format("2006-01-02")
-	// don't try to export if the summary is for today
-	// (as a rule, the log for today is probably incomplete)
-	canExport := (today != summaryResult.Date.String())
-
-	if c.EventExporter != nil && canExport {
-		err := c.AskAndExport(summaryEvents)
-		if err != nil {
-			return fmt.Errorf("AskAndExport: %w", err)
+	for _, result := range summary.SumByDate() {
+		s := result.Summary
+		if err := c.SummaryOutput.OutputSummary(s); err != nil {
+			return fmt.Errorf("SummaryOutput.Output: %w", err)
+		}
+		// Timely checks for existing events using the first event's date.
+		// Keep each export to one day, and leave today open for further work.
+		if c.EventExporter != nil && s.Valid && s.Date != nil && s.Date.String() != today && len(result.Events) > 0 {
+			if err := c.AskAndExport(result.Events); err != nil {
+				return fmt.Errorf("AskAndExport: %w", err)
+			}
 		}
 	}
-
 	return nil
 }

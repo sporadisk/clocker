@@ -4,13 +4,91 @@ import (
 	"log"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sporadisk/clocker/calculator"
 	"github.com/sporadisk/clocker/client/logfile"
+	"github.com/sporadisk/clocker/client/terminal"
 	"github.com/sporadisk/clocker/event"
 	"github.com/sporadisk/clocker/format"
 	"github.com/sporadisk/clocker/summary"
 )
+
+func TestWeekDividers(t *testing.T) {
+	// Monday of week 47 has no header. Its only witness is the hour
+	// worked after midnight on a shift that started on Sunday.
+	var parser logfile.LogParser
+	if err := parser.Init(); err != nil {
+		t.Fatal(err)
+	}
+	logbook := calculator.LogSummary{Entries: parser.Parse(`
+		-- Monday 09.11.2026
+		Flex: 1h
+		-- Sunday 15.11.2026
+		23:00 - Start
+		01:00 - Stop
+		-- Friday 01.01.2027
+		Flex: 1h
+		-- Monday 04.01.2027
+		Flex: 1h
+	`)}
+	var client terminal.Client
+	want := []string{"---- Week 46, 2026 ----", "", "---- Week 47, 2026 ----", "---- Week 53, 2026 ----", "---- Week 1, 2027 ----"}
+	days := logbook.SumByDate()
+	if len(days) != len(want) {
+		t.Fatalf("got %d summaries, want %d", len(days), len(want))
+	}
+	for i, day := range days {
+		output, err := client.Summary(day.Summary)
+		if err != nil {
+			t.Fatal(err)
+		}
+		header, _, found := strings.Cut(output, "- Summary /")
+		if !found || strings.TrimSpace(header) != want[i] {
+			t.Errorf("day %d: want divider %q, got %q", i, want[i], output)
+		}
+	}
+}
+
+func TestOvernightAndDaytimeWork(t *testing.T) {
+	var parser logfile.LogParser
+	if err := parser.Init(); err != nil {
+		t.Fatal(err)
+	}
+	logbook := calculator.LogSummary{Entries: parser.Parse(`
+		-- Monday 14.12.2026
+		22:00 - Crushing it
+		-- Tuesday 15.12.2026
+		02:30 - Stop
+		09:00 - Start
+		10:00 - Stop
+	`)}
+	days := logbook.SumByDate()
+	if len(days) != 2 {
+		t.Fatalf("got %d daily summaries, want 2", len(days))
+	}
+	for i, want := range []struct {
+		date   string
+		worked time.Duration
+		events int
+	}{
+		{"2026-12-14", 2 * time.Hour, 1},
+		{"2026-12-15", 3*time.Hour + 30*time.Minute, 2},
+	} {
+		s := days[i].Summary
+		if !s.Valid || s.Date == nil || s.Date.String() != want.date || s.TimeWorked != want.worked {
+			t.Fatalf("want %s with %s worked, got %+v", want.date, want.worked, s)
+		}
+		if got := len(days[i].Events); got != want.events {
+			t.Fatalf("%s has %d events, want %d", want.date, got, want.events)
+		}
+	}
+	midnight := time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+	before, after := days[0].Events[0], days[1].Events[0]
+	if !before.End.Equal(midnight) || !after.Start.Equal(midnight) {
+		t.Errorf("expected split at %v, got end %v and start %v", midnight, before.End, after.Start)
+	}
+}
 
 func TestCalculate(t *testing.T) {
 	tests := []*calcTest{

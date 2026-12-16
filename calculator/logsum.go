@@ -173,9 +173,10 @@ func eventTimeStamp(d summary.Date, t time.Time) time.Time {
 	// get the current local timestamp, in order to use its location
 	now := time.Now()
 
-	// construct a new time.Time with the date from `d`, the time from `t` and
-	// the timezone from `now`
-	return time.Date(d.Year, time.Month(d.Month), d.Day, t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), now.Location())
+	// Parsed times have day 1, except for the closing midnight supplied
+	// by SumByDate, which has day 2. Preserve that one-day offset here.
+	// time.Date knows what to do with December 32.
+	return time.Date(d.Year, time.Month(d.Month), d.Day+t.Day()-1, t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), now.Location())
 }
 
 func (ls *LogSummary) addToCategory(cat string, dur time.Duration) {

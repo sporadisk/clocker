@@ -1,0 +1,5 @@
+# .gitattributes for cross-platform repositories:
+# Default to LF for all text files
+* text=auto eol=lf
+
+# If necessary, add per-file overrides beneath this line.
