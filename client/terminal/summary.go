@@ -33,6 +33,10 @@ func (c *Client) Summary(sum summary.Summary) (string, error) {
 	}
 
 	if sum.Valid {
+		if sum.StartsWeek && sum.Date != nil {
+			year, week := sum.Date.ISOWeek()
+			fmt.Fprintf(&sb, "\n---- Week %d, %d ----\n", week, year)
+		}
 		sb.WriteString("\n- Summary / " + summaryDate(&sum) + " -\n")
 
 		if len(sum.Categories) > 0 {

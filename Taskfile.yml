@@ -1,0 +1,10 @@
+---
+
+version: '3'
+
+# Usage: "task daylog"
+tasks:
+  daylog:
+    aliases: ["default"]
+    cmds:
+      - "go run cmd/clocker/main.go --file day.log"

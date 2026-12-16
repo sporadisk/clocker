@@ -19,6 +19,7 @@ type Summary struct {
 	FullDayAt     *time.Time
 	Categories    []ResultCategory
 	Date          *Date
+	StartsWeek    bool
 	Warnings      []string
 }
 
@@ -27,6 +28,13 @@ type Date struct {
 	Day     int
 	Month   int
 	Year    int
+}
+
+// ISOWeek returns the week-year and week number as a pair. A week belongs
+// to the year containing its Thursday, so Friday 1 January 2027 still
+// belongs to week 53 of 2026. January has to wait its turn.
+func (sd Date) ISOWeek() (year, week int) {
+	return time.Date(sd.Year, time.Month(sd.Month), sd.Day, 0, 0, 0, 0, time.UTC).ISOWeek()
 }
 
 func (sd *Date) String() string {
